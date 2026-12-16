@@ -55,7 +55,7 @@ async function prepara(m,cenas,reservas,esc){ESC=esc||2;
  g.fillStyle="#f6f5f2";g.beginPath();g.moveTo(935,0);g.lineTo(1035,0);g.lineTo(970,TOPO);g.lineTo(870,TOPO);g.fill();
  g.textBaseline="middle";g.fillStyle="#f6f5f2";g.font=`800 66px ${COND}`;g.fillText("Vasco "+m.form,40,52);
  g.font=`500 23px ${TXT}`;lin.forEach((t,i)=>g.fillText(t,40,ALT-pe+30+i*33));
- g.fillStyle="#b9b7b2";g.font=`500 21px ${TXT}`;g.fillText("Prancheta do Vasco",40,ALT-30);g.textAlign="right";g.fillText(new Date().toLocaleDateString("pt-BR"),LARG-40,ALT-30);
+ g.fillStyle="#b9b7b2";g.font=`500 21px ${TXT}`;g.fillText("Vasco Ideal 2027",40,ALT-30);g.textAlign="right";g.fillText(new Date().toLocaleDateString("pt-BR"),LARG-40,ALT-30);
  return{m,cenas,cartas,fundo,P,H}}
 
 function linhas(g,A,c,a){if(a<=0||c.k==="base")return;const P=A.P;g.save();g.globalAlpha=a;g.beginPath();g.rect(0,TOPO,LARG,A.H);g.clip();g.lineJoin="round";
