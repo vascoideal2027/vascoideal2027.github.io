@@ -85,7 +85,9 @@ const FORTES={
 461937:[["Leitura de jogo","#Criação","#Cruzamento"],"https://www.netvasco.com.br/n/358130/amigos-e-familiares-falam-sobre-nuno-moreira-arma-do-vasco-no-brasileiro"],
 663319:[["Velocidade","Drible","Profundidade"],"https://www.lance.com.br/vasco/contratacao-mais-cara-desempenho-discreto-marino-vive-inicio-frustrante-no-vasco.html"],
 868891:[["Drible","Intensidade"],"https://www.netvasco.com.br/n/383237/adson-aproveita-chance-e-ganha-moral-com-renato-gaucho"],
-491705:[["#Volume de finalização","#Jogo aéreo","#Criação"]],
+491705:[["Movimentação","Entra na área","#Volume de finalização","#Criação"],"https://www.lance.com.br/vasco/bastidores-colidio-e-visto-como-segundo-atacante-pelo-vasco.html","O Vasco o vê como segundo atacante, e não como centroavante de referência. Parte da ponta esquerda, vem para dentro e aparece na área para finalizar: são 45 chutes em 1.053 minutos no Brasileirão 2026. Também já foi testado de centroavante."],
+1364577:[["Finalização","Decisivo em finais","Versatilidade"],"https://www.netvasco.com.br/n/353163/conheca-andrey-fernandes-o-1-jogador-nascido-em-2008-a-atuar-nos-profissionais-do-vasco","Craque da base. Chuta com os dois pés e joga de centroavante, segundo atacante ou ponta. Em 2026 fez 46 gols em 54 jogos pelo sub-20, segundo a CBF, com dois gols na final do Brasileiro e três na Supercopa. Foi campeão sul-americano sub-17 pelo Brasil em 2025. No time principal ainda é novidade: 47 minutos no Brasileirão 2026."],
+1005582:[["Pega pênalti","Decisivo em finais"],"https://www.ogol.com.br/noticias/heroi-do-brasileirao-sub-20-debaixo-das-traves-phillipe-gabriel-ja-foi-artilheiro-contra-o-fla-e-pede-passagem-no-profissional/1194520","Goleiro de 1,96 m. Foi o menos vazado do Brasileiro Sub-20 de 2026, com 22 gols sofridos em 24 jogos, e eleito o melhor em campo na final contra o Palmeiras. Na decisão do Carioca Sub-20, pegou dois pênaltis. Jogou o Mundial sub-17 de 2023 e treinou com a Seleção de base em novembro de 2026. Ainda não estreou no profissional."],
 598629:[["Finalização","Presença de área","Ataque ao espaço"],"https://www.lance.com.br/vasco/como-joga-bruno-duarte-novo-reforco-do-vasco.html"],
 412366:[["#Passe","#Criação"]],
 504882:[["Jogo aéreo","Presença de área"],"https://www.netvasco.com.br/n/379380/spinelli-vive-primeiro-classico-pelo-vasco"],
@@ -123,17 +125,18 @@ const p9=k=>s=>s.min&&s[k]!=null?s[k]/s.min*90:null,pc=k=>s=>s[k];
 const T={
 antecipa:["Antecipação","interceptações por jogo",p9("inter")],desarme:["Desarmes","por jogo",p9("desarmes")],aereo:["Jogo aéreo","disputas pelo alto vencidas",pc("aerP"),"%"],disputa:["Disputas vencidas","pelo chão e pelo alto",pc("dispP"),"%"],passe:["Passe certo","do total de passes",pc("passeP"),"%"],quebra:["Passe que quebra linha","por jogo",p9("quebra")],recupera:["Bolas recuperadas","por jogo",p9("recup")],chance:["Chances criadas","por jogo",p9("chances")],cruza:["Cruzamento certo","do total de cruzamentos",pc("cruzP"),"%"],drible:["Dribles certos","por jogo",p9("dribles")],dribP:["Acerto no drible","das tentativas",pc("dribP"),"%"],xa:["Assistência esperada","xA por jogo",p9("xa")],chute:["Finalizações","por jogo",p9("chutes")],area:["Toques na área","do rival, por jogo",p9("area")],ga:["Gols e assistências","por jogo",s=>s.min?((s.gols||0)+(s.assist||0))/s.min*90:null],gol:["Gols","por jogo",p9("gols")],pontaria:["Pontaria","finalizações no alvo",s=>s.chutes&&s.alvo!=null?s.alvo/s.chutes*100:null,"%"],defesa:["Defesas","dos chutes no alvo",pc("defP"),"%"],evita:["Gols evitados","em relação ao esperado",pc("evitados")],zero:["Jogos sem sofrer gol","no campeonato",pc("semGol")],longo:["Passe longo certo","do total de longos",pc("longoP"),"%"]};
 const LAT=["desarme","chance","cruza","drible","disputa","aereo"],VOLS=["desarme","antecipa","recupera","disputa","passe","quebra"],PON=["drible","dribP","chance","chute","ga","area"];
-const TAXAS={GOL:["defesa","evita","zero","longo","passe"],ZAG:["antecipa","aereo","desarme","disputa","passe","quebra"],LD:LAT,LE:LAT,VOL:VOLS,MC:VOLS,MEI:["chance","xa","passe","quebra","drible","chute"],PD:PON,PE:PON,CA:["gol","chute","pontaria","aereo","area","chance"]};
-const GRUPO={GOL:"goleiros",ZAG:"zagueiros",LD:"laterais",LE:"laterais",VOL:"volantes e meias centrais",MC:"volantes e meias centrais",MEI:"meias ofensivos",PD:"pontas",PE:"pontas",CA:"centroavantes"};
+const TAXAS={GOL:["defesa","evita","zero","longo","passe"],ZAG:["antecipa","aereo","desarme","disputa","passe","quebra"],LD:LAT,LE:LAT,VOL:VOLS,MC:VOLS,MEI:["chance","xa","passe","quebra","drible","chute"],PD:PON,PE:PON,SA:["gol","chute","area","chance","drible","ga"],CA:["gol","chute","pontaria","aereo","area","chance"]};
+const GRUPO={GOL:"goleiros",ZAG:"zagueiros",LD:"laterais",LE:"laterais",VOL:"volantes e meias centrais",MC:"volantes e meias centrais",MEI:"meias ofensivos",PD:"pontas",PE:"pontas",SA:"atacantes de área",CA:"atacantes de área"};
 
 // Passaram pelas categorias de base do Vasco antes de subir
-const BASE=[1083887,1221660,643119,1082692,1355262,1083966,1159259,1221773,1083969,447661];
+const BASE=[1083887,1221660,643119,1082692,1355262,1083966,1159259,1221773,1083969,447661,1005582,1364577];
 // No clube desde antes de 2026: já conhecem a casa, mesmo com poucos minutos neste ano
 // Chegaram no meio de 2026: poucos minutos não contam contra eles
 // Reforços que já são do Vasco para 2027, mas ainda não jogaram pelo clube
 const REFORCO=[525287];
+// As funções também saem dos jogos por posição em mapas.js; aqui ficam só os casos que precisam de ajuste.
 // Jogador com mais de uma função de origem (faz) que se adapta a outra (quase) ou que não serve para outra (nao). Vale antes da tabela ENCAIXE.
-const FUNCOES={439914:{faz:["PD","CA"],quase:["PE","MEI"],nao:[]},578872:{faz:["MC","VOL"],quase:["MEI"],nao:[]},378710:{faz:["CA","PE"],quase:["PD","MEI"],nao:[]},748319:{faz:["MC"],quase:["VOL"],nao:["PD","PE","MD","ME","CA"]}}; // Alcaraz: meia, pelo centro
+const FUNCOES={439914:{faz:["SA","PD","CA"],quase:["PE","MEI"],nao:[]},491705:{faz:["SA","PE","CA"],quase:["PD","MEI"],nao:[]},957461:{faz:["PE","PD"],quase:["SA","CA"],nao:[]},1364577:{faz:["CA","SA"],quase:["PE","PD","MEI"],nao:[]},578872:{faz:["MC","VOL"],quase:["MEI"],nao:[]},748319:{faz:["MC"],quase:["VOL"],nao:["PD","PE","MD","ME","CA"]}}; // Alcaraz: meia, pelo centro
 const CHEGOU=[742095,576026,991134,491705,598629];
 const CASA=[239294,862574,809716,696693];
 

@@ -22,4 +22,7 @@ baixo:{nome:"Bloco baixo",gol:4,linhas:[[[15,21,"L"],[38,19,"Z"],[62,19,"Z"],[85
 cinco:{nome:"Linha de cinco",gol:4,linhas:[[[8,25,"L"],[29,20,"Z"],[50,24,"ZV"],[71,20,"Z"],[92,25,"L"]],[[14,46,"P"],[38,43,"V"],[62,43,"VM"],[86,46,"P"]],[[50,69,"A"]]],
  nota:"Um volante vira terceiro zagueiro e os laterais fecham as pontas. Ajuda contra times que cruzam muito.",pede:[["VZ","aereo","jogador alto para ser o terceiro zagueiro"],["L","marca","lateral marcador"]]}
 }};
-const LETRA={GOL:"G",ZAG:"Z",LD:"L",LE:"L",ALD:"L",ALE:"L",VOL:"V",MC:"V",MEI:"M",PD:"P",PE:"P",MD:"P",ME:"P",CA:"A"};
+const LETRA={GOL:"G",ZAG:"Z",LD:"L",LE:"L",ALD:"L",ALE:"L",VOL:"V",MC:"V",MEI:"M",PD:"P",PE:"P",MD:"P",ME:"P",SA:"A",CA:"A"};
+// Quem do meio ocupa cada ponto: 0 recua para a zaga, 1 fica na frente dela, 2 é meia central, 3 chega ao ataque.
+// O app compara com o recuo de cada jogador, tirado do mapa de calor e dos jogos por posição (mapas.js).
+const FUNDO={VZ:0,ZV:0,V:1.3,VM:2.2,MV:3,MA:3,PMA:3};

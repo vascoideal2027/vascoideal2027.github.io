@@ -19,10 +19,23 @@ const idadeD=p=>p.nasc?(hoje-new Date(p.nasc))/31557600000:p.idadeFixa;
 const idade=p=>Math.floor(idadeD(p));
 // Nível: valor de mercado em escala log, corrigido pela idade, mais bônus de minutos (alvos recebem bônus neutro)
 const nivel=p=>{const v=(p.valor??.1)*(1+Math.max(0,idade(p)-27)*.25);return Math.round(Math.max(50,62+9*Math.log10(Math.max(v,.03)*10))+(p.alvo||REFORCO.includes(p.id)?2.5:Math.min(5,p.min/5000*5)))};
-const enc=(p,f)=>FUNCOES[p.id]?.nao.includes(f)?2:FUNCOES[p.id]?.faz.includes(f)?0:FUNCOES[p.id]?.quase.includes(f)?1:ENCAIXE[f][0].includes(p.pos)?0:ENCAIXE[f][1].includes(p.pos)?1:2;
+// Onde cada um joga (mapas.js): 20% dos jogos na função, e ao menos quatro, valem como função de origem; dois jogos, como adaptável
+const jogosEm=(p,f)=>{const m=MAPAS[p.id]?.[3];if(!m)return 3;const t=Object.values(m).reduce((a,b)=>a+b,0),n=(m[f]||0)+({MD:m.PD,ME:m.PE,PD:m.MD,PE:m.ME,ALD:m.LD,ALE:m.LE}[f]||0);return n>=4&&n/t>=.2?0:n>=2?1:3};
+const enc=(p,f)=>FUNCOES[p.id]?.nao.includes(f)?2:FUNCOES[p.id]?.faz.includes(f)?0:FUNCOES[p.id]?.quase.includes(f)?1:Math.min(jogosEm(p,f),ENCAIXE[f][0].includes(p.pos)?0:ENCAIXE[f][1].includes(p.pos)?1:2);
+const mapa=p=>MAPAS[p.id]?.[0]>=TOQUES_MIN?MAPAS[p.id]:null;
+// recuo de quem joga no meio: metade pela altura média dos toques, metade pelos jogos em cada função
+const FUND={GOL:0,ZAG:0,LD:1,LE:1,ALD:1,ALE:1,VOL:1,MC:2,MEI:3,MD:3,ME:3,PD:3,PE:3,SA:4,CA:4};
+const recuo=p=>{if(RECUO[p.id]!=null)return RECUO[p.id];const m=mapa(p),b={ZAG:.2,VOL:1.4,MC:2,MEI:2.8}[p.pos]??3;if(!m)return b;const t=Object.entries(m[3]),n=t.reduce((s,x)=>s+x[1],0);return(Math.max(0,1+(m[1]-44)/7)+(n?t.reduce((s,[k,v])=>s+FUND[k]*v,0)/n:b))/2};
+const doMeio=p=>["VOL","MC","MEI"].includes(p.pos);
+// quanto o recuo do jogador destoa da vaga: volante único pede o mais recuado do time
+const destoa=(p,f,ss)=>{const a={VOL:ss.filter(s=>s[0]==="VOL").length===1?1:1.4,MC:2,MEI:3,ZAG:0}[f];return a!=null&&doMeio(p)?Math.abs(recuo(p)-a):0};
+const habito=p=>{const m=mapa(p);return!m||Math.abs(m[2]-50)<4?"":m[2]<50?"E":"D"};
+const peTrocado=(p,x)=>p.pe==="direito"?x<45&&habito(p)==="E":p.pe==="esquerdo"&&x>55&&habito(p)==="D";
+// melhor distribuição possível de n jogadores em n vagas (exata, por programação dinâmica)
+const distribui=(n,cst)=>{const N=1<<n,c=new Float64Array(N).fill(Infinity),v=new Int8Array(N);c[0]=0;for(let m=0;m<N;m++){if(c[m]===Infinity)continue;let i=0;for(let b=m;b;b&=b-1)i++;if(i>=n)continue;for(let k=0;k<n;k++)if(!(m>>k&1)){const w=c[m]+cst(i,k),q=m|1<<k;if(w<c[q]-1e-9){c[q]=w;v[q]=k}}}const o=Array(n);for(let m=N-1,i=n-1;i>=0;i--){o[i]=v[m];m^=1<<v[m]}return o};
 const pena=(p,f)=>[0,4,(p.pos==="GOL")!==(f==="GOL")?45:14][enc(p,f)];
 // desempate: meia prefere jogar por dentro a ir para a ponta
-const custo=(p,f)=>pena(p,f)+(["MEI","MC","VOL"].includes(p.pos)&&["PD","PE","MD","ME","CA"].includes(f)?1.5:0);
+const custo=(p,f)=>pena(p,f)+(["MEI","MC","VOL"].includes(p.pos)&&["PD","PE","MD","ME","SA","CA"].includes(f)?1.5:0)+(enc(p,f)===2?Math.abs((FUND[p.pos]??3)-FUND[f])*3:0); // fora de posição, melhor perto da origem: atacante não vira zagueiro
 const efet=(p,f)=>nivel(p)-pena(p,f);
 const ini=p=>p.nome.split(" ").map(x=>x[0]).slice(0,2).join("");
 const foto=(p,c="av")=>p.foto?`<img class="${c}" src="${esc(p.foto)}" alt="" referrerpolicy="no-referrer" data-i="${esc(ini(p))}" draggable="false">`:`<span class="${c} ini">${esc(ini(p))}</span>`;
@@ -62,6 +75,10 @@ const adap=p=>{let n,pq;if(deFora(p)){const[l,br]=ONDE[p.id]||[p.liga||"outra",0
 // ---- pontos fortes e taxas
 const txt=(v,u,i)=>{const d=u||i||Math.abs(v)>=10?0:Math.abs(v)<1?2:1;return v.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d})+(u||"")};
 const doGrupo=p=>todos().filter(q=>GRUPO[q.pos]===GRUPO[p.pos]&&STATS[q.id]&&(STATS[q.id].min==null||STATS[q.id].min>=450));
+const faixa=(v,l)=>l.find(x=>v<x[0])[1];
+function mapaH(p){const m=MAPAS[p.id];if(!m)return"";const ps=Object.entries(m[3]),l=ps.map(([k,n])=>`${NOMEPOS[k].toLowerCase()} (${n})`),t=l.length?`<p><b>Jogos por posição:</b> ${esc(new Intl.ListFormat("pt-BR").format(l))}.</p>`:"";if(!m[4])return t?`<div class="mapa so"><div><h3>Por onde joga</h3>${t}<p class="mut">Sem mapa de toques publicado. Fonte: FotMob.</p></div></div>`:"";
+ const q=[...m[4]].map((c,i)=>+c?`<rect x="${i%9*10}" y="${130-Math.floor(i/9)*10}" width="10.5" height="10.5" opacity="${(+c/9*.92).toFixed(2)}"/>`:"").join(""),ld=faixa(m[2],[[35,"pela esquerda"],[46,"por dentro, mais à esquerda"],[54.5,"pelo centro"],[65,"por dentro, mais à direita"],[101,"pela direita"]]),al=faixa(m[1],[[25,"na própria área"],[42,"na linha de defesa"],[49,"à frente da zaga"],[58,"no meio-campo"],[64,"na intermediária de ataque"],[101,"perto da área rival"]]);
+ return`<div class="mapa"><svg viewBox="-2 -2 94 144" role="img" aria-label="Mapa de calor: ${ld}, ${al}"><defs><filter id="borra" x="0" y="0" width="1" height="1"><feGaussianBlur stdDeviation="4"/></filter></defs><path class="gr" d="M0 0h90v140H0z"/><g fill="#ff2b3a" filter="url(#borra)">${q}</g><path class="ln" d="M0 0h90v140H0zM0 70h90M20 0v22h50V0M20 140v-22h50v22M33 70a12 12 0 1 0 24 0a12 12 0 1 0-24 0"/></svg><div><h3>Por onde joga</h3><p>${m[0]<TOQUES_MIN?"No que há registrado, toca":"Toca"} mais na bola <b>${ld}</b>, em média <b>${al}</b>.</p>${t}<p class="mut">O ataque é para cima. ${num(m[0],0)} toques na temporada, FotMob.${m[0]<TOQUES_MIN?" <b>Amostra pequena.</b>":""}</p></div></div>`}
 function dados(p,n=9){const F=FORTES[p.id],s=STATS[p.id];let h="";
  if(F){const im=F[0].filter(x=>x[0]!=="#"),nu=F[0].filter(x=>x[0]==="#").map(x=>x.slice(1));h+=`<div class="ft2">${im.length?`<div><span class="mut">Pontos fortes, segundo a imprensa</span><p class="tg">${im.map(x=>`<b>${esc(x)}</b>`).join("")}</p></div>`:""}${nu.length?`<div><span class="mut">${im.length?"E nos números":"Pontos fortes, pelos números"}</span><p class="tg nu">${nu.map(x=>`<b>${esc(x)}</b>`).join("")}</p></div>`:""}</div>`}
  else h+='<p class="mut">Ainda sem análise publicada que sirva de base para os pontos fortes.</p>';
@@ -122,7 +139,7 @@ let ecache=new Map;
 function ent(xi,form){const ch=form+xi.join();let e=ecache.get(ch);if(e)return e;if(ecache.size>4000)ecache.clear();
  const ss=FORMACOES[form].s,t=xi.map((id,i)=>{const p=id!=null?J(id):null;return p&&enc(p,ss[i][0])<2?{p,i,f:ss[i][0],x:ss[i][1],y:ss[i][2],t:tracos(p)}:null}).filter(Boolean),bon=Array(11).fill(0),lig=[];
  const serve=(q,[fs,ts])=>(!fs||fs.includes(q.f))&&(!ts.length||ts.some(k=>q.t[k]));
- for(const R of COMBINA){const ps=[],ga=new Map;for(const a of t)if(serve(a,R.a))for(const b of t){if(a===b||!serve(b,R.b))continue;const d=Math.hypot(a.x-b.x,(a.y-b.y)*1.2);
+ for(const R of COMBINA){if(R.so){for(const a of t)if(serve(a,R.a)&&peTrocado(a.p,a.x)){bon[a.i]+=R.pts;lig.push({R,a:a.p,b:a.p,ia:a.i,ib:a.i,na:true,nb:false})}continue}const ps=[],ga=new Map;for(const a of t)if(serve(a,R.a))for(const b of t){if(a===b||!serve(b,R.b))continue;const d=Math.hypot(a.x-b.x,(a.y-b.y)*1.2);
    if(R.onde==="perto"&&d>46)continue;if(R.onde==="lado"&&!((a.x<45&&b.x<45)||(a.x>55&&b.x>55)||(a.x>=45&&a.x<=55)))continue;
    if(R.invertido&&!(a.x<50?a.p.pe==="direito":a.p.pe==="esquerdo"))continue;
    if(R.pes&&!(a.x<b.x&&a.p.pe==="esquerdo"&&b.p.pe==="direito"))continue;
@@ -132,7 +149,7 @@ function ent(xi,form){const ch=form+xi.join();let e=ecache.get(ch);if(e)return e
   for(const[,a,b]of ps){const ca=ga.get(a.i)||0,cb=ga.get(b.i)||0,mx=R.max||1;if(ca>=mx||cb>=mx)continue;const na=!ca,nb=!cb;if(!na&&!nb)continue;ga.set(a.i,ca+1);ga.set(b.i,cb+1);if(na)bon[a.i]+=R.pts;if(nb)bon[b.i]+=R.pts;lig.push({R,a:a.p,b:b.p,ia:a.i,ib:b.i,na,nb})}}
  e={lig,bon:bon.map(v=>Math.min(TETO_BONUS,v))};e.tot=e.bon.reduce((a,b)=>a+b,0);ecache.set(ch,e);return e}
 const E=()=>ent(C().xi,C().form);
-const porque=l=>l.R.por.replace("{a}",curto(l.a)).replace("{b}",curto(l.b)).replace("{min}",num(Math.floor(juntos(l.a,l.b)/100)*100,0));
+const porque=l=>l.R.por.replace("{pe}",l.a.pe==="direito"?"destro":"canhoto").replace("{ld}",habito(l.a)==="E"?"esquerdo":"direito").replace("{a}",curto(l.a)).replace("{b}",curto(l.b)).replace("{min}",num(Math.floor(juntos(l.a,l.b)/100)*100,0));
 const notaEnt=e=>Math.round(Math.min(100,e.tot/44*100)); // média de +4 por titular = 100
 // bônus de um jogador: no time, o atual; fora dele, o que ganharia na posição aberta ou na melhor função de origem
 const bcache=new Map;
@@ -140,7 +157,7 @@ function bonus(p){const c=C(),i=c.xi.findIndex(x=>igual(x,p.id));if(i>=0){const 
  const ch=c.form+c.xi.join()+"|"+sel+"|"+p.id;if(bcache.has(ch))return bcache.get(ch);if(bcache.size>3000)bcache.clear();let m=null;
  slots().forEach(([f],k)=>{if(sel!=null?k!==sel:enc(p,f))return;const xi=[...c.xi];xi[k]=p.id;const e=ent(xi,c.form);if(!m||e.bon[k]>m.n)m={n:e.bon[k],ls:e.lig.filter(l=>(l.ia===k&&l.na)||(l.ib===k&&l.nb)),i:k,se:true}});
  m=m||{n:0,ls:[],se:true};bcache.set(ch,m);return m}
-const blocoEnt=(p,longo)=>{if(!["livre","sim"].includes(vista))return"";const b=bonus(p),ts=Object.values(tracos(p));return`<div class="ent"><p class="eh">${IC.elo}<b>Entrosamento ${b.n?"+"+b.n:"sem bônus"}</b>${b.se?`<span class="mut">${sel!=null?"se entrar nesta posição":"se entrar no time"}</span>`:""}</p>${b.ls.map(l=>`<p><b class="pl">+${l.R.pts}</b><span>${longo?`<strong>${l.R.nome}.</strong> ${esc(porque(l))}`:`${l.R.nome}, com ${esc(curto(l.a===p?l.b:l.a))}`}</span></p>`).join("")}${longo?`<p class="mut">${ts.length?"Estilo: "+ts.join(", ").toLowerCase()+".":"Sem dados para definir o estilo."}${b.n===TETO_BONUS?` O bônus vai até +${TETO_BONUS}.`:""}</p>`:""}</div>`};
+const blocoEnt=(p,longo)=>{if(!["livre","sim"].includes(vista))return"";const b=bonus(p),ts=Object.values(tracos(p));return`<div class="ent"><p class="eh">${IC.elo}<b>Entrosamento ${b.n?"+"+b.n:"sem bônus"}</b>${b.se?`<span class="mut">${sel!=null?"se entrar nesta posição":"se entrar no time"}</span>`:""}</p>${b.ls.map(l=>`<p><b class="pl">+${l.R.pts}</b><span>${longo?`<strong>${l.R.nome}.</strong> ${esc(porque(l))}`:l.R.so?l.R.nome:`${l.R.nome}, com ${esc(curto(l.a===p?l.b:l.a))}`}</span></p>`).join("")}${longo?`<p class="mut">${ts.length?"Estilo: "+ts.join(", ").toLowerCase()+".":"Sem dados para definir o estilo."}${b.n===TETO_BONUS?` O bônus vai até +${TETO_BONUS}.`:""}</p>`:""}</div>`};
 
 // aviso rápido quando alguém ganha ou perde bônus
 const entAnt={};let subiu=new Set;
@@ -149,7 +166,7 @@ function novidades(){const k=vista==="livre"?"livre":modoSim,e=E(),at={b:{},l:ne
  const nv=e.lig.filter(l=>!an.l.has(l.R.id+l.a.id+"-"+l.b.id)&&((l.na&&up(l.a.id))||(l.nb&&up(l.b.id)))).sort((a,b)=>b.R.pts-a.R.pts),pe=Object.keys(at.b).filter(id=>id in an.b&&at.b[id]<an.b[id]);
  if(!nv.length&&!pe.length)return;
  const el=$("#plus"),mx=innerWidth<641?1:3,quem=l=>[l.na&&up(l.a.id)&&l.a,l.nb&&up(l.b.id)&&l.b].filter(Boolean);
- el.innerHTML=nv.slice(0,mx).map((l,i)=>`<button class="av-ent" data-verent style="--i:${i}"><span class="fts">${foto(l.a)}${foto(l.b)}</span><span><strong>${l.R.nome}</strong><small>${esc(porque(l))}</small><em>${quem(l).map(p=>`${esc(curto(p))} +${l.R.pts}`).join(", ")}</em></span></button>`).join("")+(nv.length>mx?`<button class="av-ent so" data-verent style="--i:3"><span>Mais ${nv.length-mx} ${nv.length===mx+1?"combinação":"combinações"}. Ver no campo</span></button>`:"")+(pe.length?`<button class="av-ent so cai" data-verent style="--i:${Math.min(nv.length,4)}"><span>${pe.slice(0,3).map(id=>`${esc(curto(J(id)))} −${an.b[id]-at.b[id]}`).join(", ")}${pe.length>3?` e mais ${pe.length-3}`:""}: combinação desfeita.</span></button>`:"");
+ el.innerHTML=nv.slice(0,mx).map((l,i)=>`<button class="av-ent" data-verent style="--i:${i}"><span class="fts">${foto(l.a)}${l.R.so?"":foto(l.b)}</span><span><strong>${l.R.nome}</strong><small>${esc(porque(l))}</small><em>${quem(l).map(p=>`${esc(curto(p))} +${l.R.pts}`).join(", ")}</em></span></button>`).join("")+(nv.length>mx?`<button class="av-ent so" data-verent style="--i:3"><span>Mais ${nv.length-mx} ${nv.length===mx+1?"combinação":"combinações"}. Ver no campo</span></button>`:"")+(pe.length?`<button class="av-ent so cai" data-verent style="--i:${Math.min(nv.length,4)}"><span>${pe.slice(0,3).map(id=>`${esc(curto(J(id)))} −${an.b[id]-at.b[id]}`).join(", ")}${pe.length>3?` e mais ${pe.length-3}`:""}: combinação desfeita.</span></button>`:"");
  somePlus(nv.length?6500:3500)}
 let plusT;const somePlus=ms=>{clearTimeout(plusT);plusT=setTimeout(()=>$("#plus").replaceChildren(),ms)};
 
@@ -169,7 +186,7 @@ function sugere(){const c=C(),z=ehZero(),out=[];if(z&&c.banco==null)return[];con
 function ocultar(ids){ids=ids.filter(i=>!oculto(i));if(!ids.length)return aviso("Ninguém novo para ocultar.");const a=[...ocultos],b=copia(S);ocultos.push(...ids);for(const k of["livre","sim","zero"]){S[k].xi=S[k].xi.map(i=>i!=null&&oculto(i)?null:i);if(S[k].banco)S[k].banco=S[k].banco.filter(i=>!oculto(i))}
  grava("ocultos",ocultos);sel=null;hist=[];refaz();aviso(ids.length===1?J(ids[0]).nome+" ocultado.":ids.length+" jogadores ocultados.",()=>{ocultos=a;S=b;grava("ocultos",ocultos);refaz()})}
 function mostrar(ids){ocultos=ocultos.filter(i=>!ids.some(x=>igual(x,i)));grava("ocultos",ocultos);refaz()}
-const lado=p=>p.pos==="LE"||p.pos==="PE"||(["ZAG","VOL","MC","MEI"].includes(p.pos)&&p.pe==="esquerdo")?25:75;
+const lado=p=>!["LD","LE","PD","PE"].includes(p.pos)&&habito(p)?(habito(p)==="E"?25:75):p.pos==="LE"||p.pos==="PE"||(["ZAG","VOL","MC","MEI"].includes(p.pos)&&p.pe==="esquerdo")?25:75;
 // entre dois jogadores na mesma função, canhoto vai para a esquerda
 const ajeita=(xi,ss)=>{for(let i=0;i<11;i++)for(let j=i+1;j<11;j++)if(xi[i]&&xi[j]&&ss[i][0]===ss[j][0]&&(ss[i][1]-ss[j][1])*(lado(xi[i])-lado(xi[j]))<0)[xi[i],xi[j]]=[xi[j],xi[i]]};
 function melhor(){const c=C();marca();const ss=slots().map(x=>x[0]),pool=disponivel().filter(p=>ehSim()?(ehZero()?!noBanco(p.id):tem(p)):!p.alvo&&p.sit!=="sai"),teto=ehZero()?c.orc-c.banco.reduce((s,i)=>s+(preco(J(i))??0),0):0;
@@ -185,17 +202,15 @@ function melhor(){const c=C();marca();const ss=slots().map(x=>x[0]),pool=disponi
   for(let m=true,n=0;m&&n<50;n++){m=false;for(let i=0;i<11;i++)for(let j=i+1;j<11;j++)if(xi[i]&&xi[j]&&sc(xi[j],i)+sc(xi[i],j)>sc(xi[i],i)+sc(xi[j],j)){[xi[i],xi[j]]=[xi[j],xi[i]];m=true}}
  }
  ajeita(xi,slots());
- {const sl=slots(),z=ehZero(),cabe=a=>!z||a.reduce((s,p)=>s+(p?preco(p):0),0)<=teto,nota=a=>a.reduce((s,p,i)=>s+(p?efet(p,ss[i])-Math.abs(sl[i][1]-lado(p))/200:0),0)+ent(a.map(p=>p?p.id:null),c.form).tot;
+ {const sl=slots(),z=ehZero(),cabe=a=>!z||a.reduce((s,p)=>s+(p?preco(p):0),0)<=teto,nota=a=>a.reduce((s,p,i)=>s+(p?efet(p,ss[i])-Math.abs(sl[i][1]-lado(p))/200:0),0)-a.reduce((s,p,i)=>s+(p?destoa(p,ss[i],sl)*1.5:0),0)+ent(a.map(p=>p?p.id:null),c.form).tot;
   let v=nota(xi);for(let n=0;n<25;n++){let bst=null,bv=v+1e-6;const ve=a=>{const q=nota(a);if(q>bv&&cabe(a)){bv=q;bst=a}};
    for(let i=0;i<11;i++){for(const p of pool)if(!xi.includes(p)&&enc(p,ss[i])===0){const a=[...xi];a[i]=p;ve(a)}for(let j=i+1;j<11;j++)if(xi[i]&&xi[j]&&enc(xi[i],ss[j])<2&&enc(xi[j],ss[i])<2&&!(z&&(enc(xi[i],ss[j])||enc(xi[j],ss[i])))){const a=[...xi];[a[i],a[j]]=[a[j],a[i]];ve(a)}}
    if(!bst)break;bst.forEach((p,i)=>xi[i]=p);v=bv}}
  c.xi=xi.map(p=>p?p.id:null);c.banco=c.banco.filter(i=>!noXI(i));sel=null;pinta()}
 function trocaForm(f){marca();if(W&&!calmo())anima=slots().map((_,i)=>proj(...posDe(i)));const c=C(),ps=c.xi.filter(i=>i!=null).map(J),ss=FORMACOES[f].s;c.form=f;const xi=Array(11).fill(null);
- // mantém os mesmos onze, cada um na função em que perde menos
- const cst=(p,i)=>p?custo(p,ss[i][0])+Math.abs(ss[i][1]-lado(p))/100:0;
- const pares=[];ss.forEach((_,i)=>ps.forEach(p=>pares.push([cst(p,i),i,p])));pares.sort((a,b)=>a[0]-b[0]);const us=new Set;
- for(const[,i,p]of pares)if(!xi[i]&&!us.has(p.id)){xi[i]=p;us.add(p.id)}
- for(let m=true,n=0;m&&n<50;n++){m=false;for(let i=0;i<11;i++)for(let j=i+1;j<11;j++)if(cst(xi[i],j)+cst(xi[j],i)<cst(xi[i],i)+cst(xi[j],j)-1e-9){[xi[i],xi[j]]=[xi[j],xi[i]];m=true}}
+ // mantém os mesmos onze, cada um onde perde menos e onde costuma jogar; no meio, o mais recuado fica de volante
+ while(ps.length<11)ps.push(null);
+ const de=distribui(11,(i,k)=>{const p=ps[k];return p?custo(p,ss[i][0])+Math.abs(ss[i][1]-lado(p))/50+destoa(p,ss[i][0],ss)*2:0});de.forEach((k,i)=>xi[i]=ps[k]);
  if(c.dono)for(const k in c.dono){const t=c.xi[c.dono[k]],n=t==null?-1:xi.findIndex(p=>p&&igual(p.id,t));if(n<0)delete c.dono[k];else c.dono[k]=n} // o reserva acompanha o titular
  c.xi=xi.map(p=>p?p.id:null);sel=null;pinta();anima=null;
  const fora=xi.filter((p,i)=>p&&enc(p,ss[i][0])===2);if(fora.length)aviso(`Fora de posição neste desenho: ${fora.map(p=>p.nome).join(", ")}. Troque ou use “Escalar melhor time”.`)}
@@ -204,12 +219,15 @@ function trocaForm(f){marca();if(W&&!calmo())anima=slots().map((_,i)=>proj(...po
 let fase="base",anima=null,faseT=null;
 const PADRAO={of:"tres",def:"medio"},desenho=()=>FASES[fase][C()[fase]]||FASES[fase][PADRAO[fase]];
 const fcache=new Map;
-// cada função vai para o ponto mais perto que combina com ela
-function postos(F,form){const ch=F.nome+form;if(fcache.has(ch))return fcache.get(ch);const ss=FORMACOES[form].s,pt=F.linhas.flatMap((l,k)=>l.map(q=>[...q,k])),id=[...ss.keys()].filter(i=>ss[i][0]!=="GOL");
- const cst=(i,q)=>Math.hypot(ss[i][1]-q[0],(ss[i][2]-q[1])*.6)+(q[2][0]===LETRA[ss[i][0]]?0:q[2].includes(LETRA[ss[i][0]])?8:45),de=Array(10).fill(null);
- const ps=[];id.forEach(i=>pt.forEach((q,k)=>ps.push([cst(i,q),i,k])));ps.sort((a,b)=>a[0]-b[0]);const us=new Set;for(const[,i,k]of ps)if(de[k]==null&&!us.has(i)){de[k]=i;us.add(i)}
- for(let m=true,n=0;m&&n<60;n++){m=false;for(let x=0;x<10;x++)for(let y=x+1;y<10;y++)if(cst(de[y],pt[x])+cst(de[x],pt[y])<cst(de[x],pt[x])+cst(de[y],pt[y])-1e-9){[de[x],de[y]]=[de[y],de[x]];m=true}}
- const o=ss.map(s=>[s[1],F.gol]);de.forEach((i,k)=>o[i]=[pt[k][0],pt[k][1]]);const z={o,linhas:F.linhas.map((_,l)=>de.filter((i,k)=>pt[k][3]===l))};fcache.set(ch,z);return z}
+// cada um vai para o ponto mais perto que combina com a função dele; no meio, o recuo decide quem desce e quem sobe
+function postos(F,form,xi=C().xi){const ch=F.nome+form+xi.join();if(fcache.has(ch))return fcache.get(ch);if(fcache.size>300)fcache.clear();const ss=FORMACOES[form].s,pt=F.linhas.flatMap((l,k)=>l.map(q=>[...q,k])),id=[...ss.keys()].filter(i=>ss[i][0]!=="GOL");
+ const cst=(k,n)=>{const i=id[n],q=pt[k],L=LETRA[ss[i][0]],p=xi[i]!=null?J(xi[i]):null;let v=Math.hypot(ss[i][1]-q[0],(ss[i][2]-q[1])*.6)+(q[2][0]===L?0:q[2].includes(L)?8:45);
+  if(p&&"VM".includes(L)){const a=FUNDO[q[2]];if(a!=null)v+=Math.abs(recuo(p)-a)*14;if(habito(p)&&Math.abs(q[0]-50)>5)v+=Math.abs(q[0]-lado(p))*.3}return v};
+ const de=distribui(10,cst).map(n=>id[n]),o=ss.map(s=>[s[1],F.gol]);
+ de.forEach((i,k)=>{let[x,y,l]=pt[k];const p=xi[i]!=null?J(xi[i]):null;
+  if(p?.pos==="SA"&&Object.values(FASES.of).includes(F)&&y>74&&l.includes("P")&&Math.abs(x-50)>12){x=x<50?Math.max(x+4,27):Math.min(x-4,73);y+=5} // segundo atacante aberto na ponta entra na área com a bola
+  o[i]=[x,y]});
+ const z={o,linhas:F.linhas.map((_,l)=>de.filter((i,k)=>pt[k][3]===l))};fcache.set(ch,z);return z}
 const posDe=i=>{const s=slots()[i];return fase==="base"?[s[1],s[2]]:postos(desenho(),C().form).o[i]};
 // por onde o time ataca: soma das ações ofensivas por jogo de quem ocupa cada corredor
 function corredores(){const z=[0,0,0],q=[[],[],[]];C().xi.forEach((id,i)=>{if(id==null||slots()[i][0]==="GOL")return;const p=J(id),s=STATS[p.id];if(!s?.min||s.min<200)return;const v=((s.chances||0)+(s.dribles||0)+(s.cruz||0)+(s.alvo||0))/s.min*90,x=posDe(i)[0],k=x<36?0:x>64?2:1;z[k]+=v;q[k].push([v,p])});
@@ -274,7 +292,7 @@ function carta(p,f){const e=enc(p,f),v=visao(p,f),n=neg(p);
 const fala=(p,f)=>`${p.nome}, ${NOMEPOS[f]}${["",", função adaptada",", fora de posição"][enc(p,f)]}, ${p.pais}, nível ${efet(p,f)}${noXI(p.id)&&bonus(p).n?` mais ${bonus(p).n} de entrosamento`:""}, ${tend(p).rot.toLowerCase()}, adaptação: ${adap(p).rot.toLowerCase()}${p.alvo?", contratação: "+TIPOS[neg(p)[0]].toLowerCase():""}${base(p)?", da base do Vasco":""}`;
 const classes=p=>`${p.alvo?"alvo fx":base(p)?"fx":""} ${casaFoco(p)?"":"fora"}`;
 function pintaCampo(){const el=$("#campo");el.classList.toggle("comres",verRes);W=el.clientWidth;H=el.clientHeight;if(!W)return;const c=C(),velho=new Map($$("#campo .slot[data-h]").map(b=>[b.dataset.h,b])),chave=c.form+estilo,mx=ultimo&&ultimo.c===c&&ultimo.k===chave?ultimo.xi:null,bon=estilo==="boneco",bs=Math.min(92,Math.max(57,W*.12),H*.112);
- const px2=i=>proj(...posDe(i)),elos=`<svg class="elos ${lente==="entrosa"?"on":""}" aria-hidden="true">${E().lig.map(l=>{const a=px2(l.ia),b=px2(l.ib);return`<line data-a="${esc(l.a.id)}" data-b="${esc(l.b.id)}" class="${sel!=null&&(l.ia===sel||l.ib===sel)?"ver":""} p${l.R.pts}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`}).join("")}</svg>`;
+ const px2=i=>proj(...posDe(i)),elos=`<svg class="elos ${lente==="entrosa"?"on":""}" aria-hidden="true">${E().lig.filter(l=>!l.R.so).map(l=>{const a=px2(l.ia),b=px2(l.ib);return`<line data-a="${esc(l.a.id)}" data-b="${esc(l.b.id)}" class="${sel!=null&&(l.ia===sel||l.ib===sel)?"ver":""} p${l.R.pts}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`}).join("")}</svg>`;
  el.innerHTML=gramado()+linhasFase()+elos+slots().map(([f],i)=>({f,x:posDe(i)[0],y:posDe(i)[1],i})).sort((a,b)=>b.y-a.y).map(({f,x,y,i})=>{const[px,py,s]=proj(x,y),p=c.xi[i]!=null?J(c.xi[i]):null,w=Math.round(bs*(.5+.5*s)),st=`style="left:${px}px;top:${py}px;--w:${w}px;--d:${(i*.29%1.6).toFixed(2)}s" data-s="${i}"`;
  return p?`<button class="slot ${bon?"bonM":""} ${bon&&festa.get(String(p.id))>Date.now()?"feliz":""} ${classes(p)} ${entra!=null&&enc(J(entra),f)<2?"cabe":""} ${w<76?"mini2":""} ${sel===i?"sel":""}" ${st} data-h="${esc(p.id)}" aria-label="${esc(fala(p,f))}">${bon?dollH(p,f):carta(p,f)}</button>`
  :`<button class="slot vazio ${sel===i?"sel":""} ${entra!=null?"cabe":""}" ${st} aria-label="Escolher ${NOMEPOS[f]}"><span class="c">+</span><span class="pp">${f}</span></button>`}).join("");
@@ -297,7 +315,7 @@ function pintaLente(){const ps=[...C().xi,...(lente==="entrosa"?[]:C().banco)].f
  <p class="mut">${lente==="funcao"?estilo==="boneco"?"Placa preta: já é do Vasco. Placa branca: contratação. Arraste um boneco para trocá-lo de lugar.":"Carta preta: já é do Vasco. Carta branca com tarja: contratação.":lente==="valor"?"Estimativa do app para os próximos 12 meses, por idade, última avaliação no Transfermarkt e minutos jogados.":lente==="entrosa"?`Entrosamento do time: ${notaEnt(E())} de 100. As linhas ligam quem combina; passe o mouse ou toque em um jogador para ver o motivo.`:"Quem já joga a Série A ou tem minutos pelo Vasco rende antes. Quem vem de liga mais fraca costuma demorar."}</p>`}
 
 // ---- banco de reservas
-const SETB=[["Goleiros",["GOL"]],["Zagueiros",["ZAG"]],["Laterais direitos",["LD"]],["Laterais esquerdos",["LE"]],["Volantes e meias centrais",["VOL","MC"]],["Meias ofensivos",["MEI"]],["Pontas",["PD","PE"]],["Centroavantes",["CA"]]];
+const SETB=[["Goleiros",["GOL"]],["Zagueiros",["ZAG"]],["Laterais direitos",["LD"]],["Laterais esquerdos",["LE"]],["Volantes e meias centrais",["VOL","MC"]],["Meias ofensivos",["MEI"]],["Pontas",["PD","PE"]],["Centroavantes e segundos atacantes",["SA","CA"]]];
 const setor=p=>SETB.findIndex(g=>g[1].includes(p.pos));
 function pintaBanco(){const qs=ondeRes(),autoDe=id=>{const i=dono(id)==null?qs.findIndex(l=>l.some(p=>igual(p.id,id))):-1;return i<0?"Automático":nomeSlot(i)+", automático"},ordS=[...slots().keys()].sort((a,b)=>slots()[a][2]-slots()[b][2]),c=C(),b=c.banco.map(J).sort((x,y)=>setor(x)-setor(y));
  let h=`<div class="bh"><div><h2>Reservas</h2><p class="mut">${b.length} de ${LIMBANCO}. Em “Reserva de”, escolha de quem cada um é reserva.</p></div><div class="row"><button class="btn" data-verres="1" aria-pressed="${verRes}">${verRes?"Esconder do campo":"Mostrar no campo"}</button><button class="btn p" id="bAbre" aria-expanded="${abreBanco}">${abreBanco?"Fechar escolha":"Escolher por posição"}</button><button class="btn" id="bSug">Sugerir reservas</button></div></div><div class="fila">${b.map(p=>`<div class="rbw"><button class="slot rb ${classes(p)}" style="--w:88px" data-b="${esc(p.id)}" data-h="${esc(p.id)}" aria-label="Reserva: ${esc(fala(p,p.pos))}">${carta(p,p.pos)}</button><button class="btn" data-chama="${esc(p.id)}" aria-label="Pôr ${esc(p.nome)} em campo">Pôr em campo</button><label>Reserva de<select data-dono="${esc(p.id)}" aria-label="${esc(p.nome)} é reserva de"><option value="">${esc(autoDe(p.id))}</option>${ordS.map(i=>`<option value="${i}" ${dono(p.id)===i?"selected":""}>${esc(nomeSlot(i))}</option>`).join("")}</select></label></div>`).join("")||'<p class="mut vz">Banco vazio. Escolha por posição ou arraste um jogador até aqui.</p>'}</div>`;
@@ -348,7 +366,7 @@ function pintaCaixa(){const el=$("#caixa");el.hidden=!ehSim();if(!ehSim())return
  <div class="row" style="align-items:end"><label style="width:130px">Orçamento (€ mi)<input id="orc" type="number" min="0" step="1" value="${c.orc}"></label><button class="btn" id="bEspn" title="Orçamento inicial para 2027 noticiado pela ESPN">€ 20 mi (ESPN)</button><button class="btn" id="bSort">Sortear</button></div></div>`}
 
 // ---- leitura do time
-const SET={Gol:["GOL"],Defesa:["ZAG","LD","LE","ALD","ALE"],Meio:["VOL","MC","MEI","MD","ME"],Ataque:["PD","PE","CA"]};
+const SET={Gol:["GOL"],Defesa:["ZAG","LD","LE","ALD","ALE"],Meio:["VOL","MC","MEI","MD","ME"],Ataque:["PD","PE","SA","CA"]};
 const forca=(xi,form)=>{const o={};for(const k in SET){const a=FORMACOES[form].s.map((s,i)=>SET[k].includes(s[0])&&xi[i]!=null?efet(J(xi[i]),s[0])+ent(xi,form).bon[i]:null).filter(v=>v!=null);o[k]=a.length?a.reduce((x,y)=>x+y)/a.length:null}return o};
 function leitura(){const c=C(),ss=slots(),t=c.xi.map((i,k)=>i!=null?{p:J(i),f:ss[k][0],x:ss[k][1]}:null).filter(Boolean),o=[];if(!t.length){$("#leitura").innerHTML="<h2>Escale alguém para ver a leitura do time</h2>";return}
  const now=forca(c.xi,c.form),ref=forca(ULTIMO_JOGO,"4-2-3-1"),ps=t.map(x=>x.p),md=ps.reduce((s,p)=>s+idade(p),0)/ps.length,val=ps.reduce((s,p)=>s+(p.valor||0),0),est=[...ps,...c.banco.map(J)].filter(p=>p.pais!=="Brasil"),casa=ps.filter(p=>!p.alvo),gl=casa.reduce((s,p)=>s+p.gols,0),as=casa.reduce((s,p)=>s+p.assist,0);
@@ -358,6 +376,7 @@ function leitura(){const c=C(),ss=slots(),t=c.xi.map((i,k)=>i!=null?{p:J(i),f:ss
  if(fora.length)o.push(`${nm(fora)}: fora de posição. É onde o time mais perde.`);if(ad.length)o.push(`${nm(ad)}: em função adaptada, com perda pequena.`);
  const z=t.filter(x=>x.f==="ZAG").sort((a,b)=>a.x-b.x);if(z.length>1&&z[0].p.pe==="direito")o.push(`${z[0].p.nome} é destro no lado esquerdo da zaga, o que dificulta a saída de bola por ali.`);
  const inv=t.filter(x=>(x.f==="PD"&&x.p.pe==="esquerdo")||(x.f==="PE"&&x.p.pe==="direito"));if(inv.length)o.push(`${nm(inv)}: pé invertido na ponta. Tende a cortar para dentro e deixar o corredor para o lateral.`);
+ {const vs=t.filter(x=>x.f==="VOL"),ms=t.filter(x=>x.f==="MC"&&doMeio(x.p)).sort((a,b)=>recuo(a.p)-recuo(b.p));if(vs.length===1&&ms[0]&&doMeio(vs[0].p)&&recuo(vs[0].p)-recuo(ms[0].p)>.5)o.push(`${ms[0].p.nome} joga mais recuado que ${vs[0].p.nome}: renderia mais como o volante deste desenho.`)}
  if(!t.some(x=>["PD","PE","MD","ME"].includes(x.f)))o.push("Sem pontas: a largura depende dos laterais ou alas.");
  const cr=t.filter(x=>!x.p.alvo&&x.p.assist>=5);if(cr.length)o.push(`${nm(cr)}: cinco ou mais assistências pelo Vasco em 2026.`);
  if(est.length>META.limiteEstrangeiros)o.push(`${est.length} estrangeiros entre titulares e reservas. O limite noticiado para 2027 é de ${META.limiteEstrangeiros} por partida.`);else if(est.length>=5)o.push(`${est.length} das ${META.limiteEstrangeiros} vagas de estrangeiro por partida em 2027 já estão ocupadas por titulares e reservas.`);
@@ -374,7 +393,7 @@ function leitura(){const c=C(),ss=slots(),t=c.xi.map((i,k)=>i!=null?{p:J(i),f:ss
  <div><h2>Como esse time pode funcionar</h2><ul class="obs">${o.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
  <div class="entt"><div class="bh"><div><h2>Entrosamento: ${notaEnt(e)} de 100</h2><p class="mut">Os bônus somam no nível de cada jogador e na força por setor.</p></div><button class="btn" data-verent>Ver no campo</button></div>
  ${dica?`<div class="dica"><span><b>${esc(dica.p.nome)}</b> no lugar de ${esc(dica.sai.nome)}: +${dica.g} de entrosamento no time e ${dica.d>0?"+"+dica.d+" de nível":dica.d<0?"−"+-dica.d+" de nível":"mesmo nível"}.</span><button class="btn p" data-troca="${esc(dica.p.id)}" data-pos="${dica.i}">Fazer a troca</button></div>`:""}
- <div class="duplas">${[...e.lig].sort((a,b)=>b.R.pts-a.R.pts).map(l=>`<div><span class="fts">${foto(l.a)}${foto(l.b)}</span><p><strong>${l.R.nome} <b class="pl">+${l.R.pts}</b></strong>${esc(porque(l))}</p></div>`).join("")||'<p class="mut">Nenhuma combinação ainda.</p>'}</div>
+ <div class="duplas">${[...e.lig].sort((a,b)=>b.R.pts-a.R.pts).map(l=>`<div><span class="fts">${foto(l.a)}${l.R.so?"":foto(l.b)}</span><p><strong>${l.R.nome} <b class="pl">+${l.R.pts}</b></strong>${esc(porque(l))}</p></div>`).join("")||'<p class="mut">Nenhuma combinação ainda.</p>'}</div>
  ${sem.length?`<p class="mut">Sem bônus: ${esc(nm(sem))}.</p>`:""}<p class="mut">Pontuação deste app, com base em: ${FONTES_ENT.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join("; ")}.</p></div>`}
 
 // ---- especulações
@@ -400,7 +419,7 @@ function ficha(id,cmp){const p=J(id);if(!p)return;fid=id;const ig=todos().filter
  const M=q?[["Nível",nivel,v=>v,100],["Valor",x=>x.valor,eur],["Idade",idade,v=>v+" anos"],["Altura",x=>x.alt,v=>v.toFixed(2).replace(".",",")+" m"],["Minutos",x=>x.alvo?null:x.min,v=>num(v,0)],["Gol ou assist. por 90 min",p90,v=>num(v,2)]].filter(m=>m[1](p)!=null&&m[1](q)!=null):[];
  $("#ficha").innerHTML=`<div class="fh">${foto(p)}<div class="tx"><h2>${esc(p.nome)}</h2><p>${NOMEPOS[p.pos]}${p.num?", camisa "+p.num:""}</p><p class="mut">${band(p)} ${esc(p.pais)}. ${esc(situ(p))}</p></div><button class="mini" data-x style="margin:10px;background:#0c0c0d">Fechar</button></div><div class="fb">
  ${selos(p)}<div class="row">${["livre","sim"].includes(vista)?noBanco(p.id)?`<button class="btn p" data-chama="${esc(p.id)}">Pôr em campo</button><button class="btn" data-tb="${esc(p.id)}">Tirar do banco</button>`:ehSim()&&!ehZero()&&!tem(p)?"":`<button class="btn" data-pb="${esc(p.id)}">Pôr no banco</button>`:""}<button class="btn" data-${oculto(p.id)?"mo":"oc"}="${esc(p.id)}">${oculto(p.id)?"Mostrar de novo":"Ocultar jogador"}</button></div>
- ${blocoEnt(p,true)}<div class="fd"><div>${dados(p)}${FORTES[p.id]?.[1]?`<p><a href="${esc(FORTES[p.id][1])}" target="_blank" rel="noopener">Matéria sobre o estilo de jogo</a></p>`:""}</div><div class="pqs"><h3 class="k-${tend(p).k}">${IC[tend(p).k]}${tend(p).rot}</h3><ul>${tend(p).pq.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><h3 class="k-${adap(p).k}">${barras(adap(p).n)}${adap(p).rot}</h3><ul>${adap(p).pq.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>${neg(p)?`<h3>${IC[neg(p)[0]]}${TIPOS[neg(p)[0]]}</h3><p class="mut">${esc(neg(p)[1])}</p>`:""}<p class="mut">Valorização e adaptação são estimativas deste app.</p></div></div>
+ ${blocoEnt(p,true)}<div class="fd"><div>${dados(p)}${mapaH(p)}${FORTES[p.id]?.[1]?`<p><a href="${esc(FORTES[p.id][1])}" target="_blank" rel="noopener">Matéria sobre o estilo de jogo</a></p>`:""}</div><div class="pqs"><h3 class="k-${tend(p).k}">${IC[tend(p).k]}${tend(p).rot}</h3><ul>${tend(p).pq.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><h3 class="k-${adap(p).k}">${barras(adap(p).n)}${adap(p).rot}</h3><ul>${adap(p).pq.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>${neg(p)?`<h3>${IC[neg(p)[0]]}${TIPOS[neg(p)[0]]}</h3><p class="mut">${esc(neg(p)[1])}</p>`:""}<p class="mut">Valorização e adaptação são estimativas deste app.</p></div></div>
  ${nt?`<p>${esc(nt)} ${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Fonte</a>`:""}</p>`:""}
  ${ehSim()?`<div><h3>No simulador</h3><div class="row" style="align-items:end;margin-top:8px"><label style="width:150px">Preço (€ mi)<input id="pNeg" type="number" min="0" step="any" value="${preco(p)??""}"></label>${ehZero()?`<button class="btn" data-preco="${esc(p.id)}">Salvar preço</button>`:p.sit==="sai"?`<span class="mut">De saída do clube, fora da simulação de 2027.</span>`:tem(p)?`<button class="btn" data-vende="${esc(p.id)}">${p.id in C().compras?"Desfazer contratação":"Vender"}</button>`:`<button class="btn p" data-compra="${esc(p.id)}">Contratar</button>`}</div></div>`:""}
  <dl>${d.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>
@@ -505,7 +524,7 @@ document.addEventListener("focusin",e=>{if(e.target.matches(":focus-visible"))mo
 $("#nNeg").innerHTML=Object.entries(TIPOS).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
 $("#nLiga").innerHTML=Object.entries(LIGAS).map(([k,n])=>`<option value="${k}">${n[0][0].toUpperCase()+n[0].slice(1)}</option>`).join("");
 $("#form").innerHTML=Object.keys(FORMACOES).map(f=>`<option>${f}</option>`).join("");
-$("#nPos").innerHTML=["GOL","ZAG","LD","LE","VOL","MC","MEI","PD","PE","CA"].map(p=>`<option value="${p}">${NOMEPOS[p]}</option>`).join("");
+$("#nPos").innerHTML=["GOL","ZAG","LD","LE","VOL","MC","MEI","PD","PE","SA","CA"].map(p=>`<option value="${p}">${NOMEPOS[p]}</option>`).join("");
 // ---- baixar (desenho e formatos em exporta.js)
 const FMT={jpeg:["Imagem","JPEG"],pdf:["Páginas","PDF"],gif:["Animação","GIF"],mp4:["Vídeo","MP4"]},anim=()=>["gif","mp4"].includes(bx.f);
 let bx={f:"jpeg",base:true,def:true,of:true,dd:null,dof:null,res:false,estilo:"carta",q:"alta"},bxA=null,bxN=0,bxI=0,bxOcup=false,bxV=0;
@@ -513,7 +532,7 @@ let bx={f:"jpeg",base:true,def:true,of:true,dd:null,dof:null,res:false,estilo:"c
 function cena(k,d){const c=C(),f0=fase,d0=c[k];fase=k;if(k!=="base")c[k]=d;try{const ss=slots(),pos=ss.map((_,i)=>posDe(i));
  return{k,d,pos,nome:k==="base"?"Posição inicial":`${k==="of"?"Com a bola":"Sem a bola"}: ${FASES[k][d].nome.toLowerCase()}`,
   lados:k==="of"?corredores()?.n:null,corre:k==="of"?ss.flatMap((s,i)=>Math.hypot(pos[i][0]-s[1],pos[i][1]-s[2])<9?[]:[[[s[1],s[2]],pos[i]]]):[],
-  blocos:k==="def"?postos(FASES.def[d],c.form).linhas.map(l=>l.map(posDe).sort((a,b)=>a[0]-b[0])).filter(l=>l.length>1):[]}}finally{fase=f0;if(k!=="base"){if(d0===undefined)delete c[k];else c[k]=d0}}}
+  blocos:k==="def"?postos(FASES.def[d],c.form,c.xi).linhas.map(l=>l.map(posDe).sort((a,b)=>a[0]-b[0])).filter(l=>l.length>1):[]}}finally{fase=f0;if(k!=="base"){if(d0===undefined)delete c[k];else c[k]=d0}}}
 function cenasBx(){const l=[];if(bx.base)l.push(cena("base"));for(const[k,v]of[["def",bx.dd],["of",bx.dof]])if(bx[k])for(const d of v==="todos"?Object.keys(FASES[k]):[v])l.push(cena(k,d));return l}
 const modeloBx=()=>({form:C().form,res:C().banco.map(i=>curto(J(i))),jog:slots().map(([f],i)=>{const id=C().xi[i];if(id==null)return{f,vazio:true};const p=J(id),b=bonus(p).n;return{nome:curto(p),ini:ini(p),foto:p.foto,fl:FL[p.pais],sig:sigla(p),n:efet(p,f)+b,bn:b,f,e:enc(p,f),alvo:p.alvo,tj:p.alvo?CURTO[neg(p)[0]]:"",base:base(p),bon:bx.estilo==="boneco"?PIXEL.boneco(p.alt,corJ.get(p.id),f==="GOL",0):null}})});
 function pintaBx(){const ops=(k,id)=>`<select id="${id}" aria-label="Posicionamento ${k==="of"?"com":"sem"} a bola" ${bx[k]?"":"disabled"}>${Object.entries(FASES[k]).map(([x,v])=>`<option value="${x}" ${bx[k==="of"?"dof":"dd"]===x?"selected":""}>${v.nome}</option>`).join("")}<option value="todos" ${bx[k==="of"?"dof":"dd"]==="todos"?"selected":""}>Todos os posicionamentos</option></select>`,mk=(k,n)=>`<label class="mk"><input type="checkbox" data-bx="${k}" ${bx[k]?"checked":""}>${n}</label>`;

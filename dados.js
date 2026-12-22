@@ -5,11 +5,12 @@ const FT = "https://img.a.transfermarkt.technology/portrait/medium/";
 // id, nome, posição, número, nascimento, altura, pé, contrato, valor (€ mi), país, foto, jogos, gols, assist., minutos, situação p/ 2027
 // situação: "" = fica | "sai" = saída confirmada/encaminhada | "comprar" = precisa de compra ou renovação para ficar
 // Fora do app a pedido: não aparecem em nenhuma tela nem nos times salvos.
-// Cuesta, Pablo, Jair, Tchê Tchê, Guilherme Estrella, Nuno Moreira, João Mutano, Riquelme, Paulinho, Euder, David, Claudio Spinelli, João Victor (Mirassol)
-const REMOVIDOS=new Set([474589,1083887,239294,364261,1083969,461937,1355262,643119,1082692,1159259,373189,504882,"jvmirassol"]);
+// Cuesta, Pablo, Jair, Tchê Tchê, Guilherme Estrella, Nuno Moreira, João Mutano, Riquelme, Paulinho, Euder, David, Claudio Spinelli, João Victor (Mirassol), Johan Rojas, Daniel Fuzato, Yuri Alberto, Luciano, Alexsandro, Richarlison, João Paulo, Gustavo Mantuan, Claudinho
+const REMOVIDOS=new Set([474589,1083887,239294,364261,1083969,461937,1355262,643119,1082692,1159259,373189,504882,"jvmirassol",974652,438682,489893,223560,648020,378710,275412,814269,403315]);
 const ELENCO = [
 [288415,"Léo Jardim","GOL",1,"1995-03-20",1.88,"direito","12/2030",6,"Brasil","288415-1744073496.jpg",66,0,0,5940,""],
 [438682,"Daniel Fuzato","GOL",13,"1997-07-04",1.90,"direito","12/2026",.75,"Brasil","438682-1696862993.jpg",3,0,0,270,"sai"],
+[1005582,"Phillipe Gabriel","GOL",null,"2006-02-23",1.96,"direito","12/2029",null,"Brasil","1005582-1682390327.jpg",0,0,0,0,""],
 [1083887,"Pablo","GOL",37,"2003-02-11",1.88,"direito","12/2026",.05,"Brasil","1083887-1706619847.jpg",0,0,0,0,""],
 [958598,"Robert Renan","ZAG",30,"2003-10-11",1.86,"esquerdo","12/2031",15,"Brasil","958598-1674623993.png",58,2,0,5110,""],
 [474589,"Carlos Cuesta","ZAG",46,"1999-03-09",1.79,"direito","12/2026",8,"Colômbia","474589-1739272404.jpg",31,2,3,2651,"comprar"],
@@ -41,15 +42,18 @@ const ELENCO = [
 [663319,"Marino Hinestroza","PD",18,"2002-07-08",1.70,"direito","12/2029",4,"Colômbia","663319-1709481915.jpg",39,2,1,1326,""],
 [868891,"Adson","PD",28,"2000-10-06",1.71,"esquerdo","12/2027",2.5,"Brasil","868891-1704213480.jpg",39,5,4,1779,""],
 [696693,"Loide Augusto","PD",45,"2000-02-26",1.83,"direito","12/2027",1,"Angola","696693-1759320995.jpg",3,0,2,81,""],
-[491705,"Facundo Colidio","CA",9,"2000-01-04",1.83,"direito","12/2029",7,"Argentina","491705-1693315193.png",19,5,5,1319,""],
+[491705,"Facundo Colidio","SA",9,"2000-01-04",1.83,"direito","12/2029",7,"Argentina","491705-1693315193.png",19,5,5,1319,""],
 [598629,"Bruno Duarte","CA",19,"1996-03-24",1.82,"direito","12/2028",4,"Brasil","598629-1725631470.JPG",19,6,2,1251,""],
 [412366,"Brenner","CA",20,"2000-01-16",1.75,"direito","12/2029",3.5,"Brasil","412366-1757575183.jpg",42,5,2,1776,""],
 [504882,"Claudio Spinelli","CA",77,"1997-01-21",1.80,"direito","12/2028",2.5,"Argentina","504882-1739212518.jpg",37,7,1,1699,""],
+[1364577,"Andrey Fernandes","CA",74,"2008-02-05",1.76,"ambidestro","12/2030",10,"Brasil","1364577-1776910315.png",2,0,0,47,""],
 [525287,"Carlos Vinícius","CA",null,"1995-03-25",1.90,"esquerdo","12/2028",5,"Brasil","525287-1662070180.jpg",0,0,0,0,""]
 ].map(([id,nome,pos,num,nasc,alt,pe,contrato,valor,pais,foto,jogos,gols,assist,min,sit])=>({id,nome,pos,num,nasc,alt,pe,contrato,valor,pais,foto:FT+foto,jogos,gols,assist,min,sit,clube:"Vasco"})).filter(p=>!REMOVIDOS.has(p.id));
 
 // Preço e motivo de quem já está no clube mas precisa de compra/renovação para 2027
 const PERMANENCIA = {
+1364577:{nota:"Cria da base. O valor de € 10 mi é o da proposta do Atlético de Madrid que o Vasco não aceitou, segundo o ge; ainda não há avaliação do Transfermarkt. Multa de € 60 mi. Os números da temporada mostram só o time principal.",url:"https://br.bolavip.com/vasco/andrey-fernandes-brilha-no-sub-20-marca-46-gols-e-anima-o-vasco"},
+1005582:{nota:"Cria da base, titular do sub-20 campeão brasileiro. Com a saída de Daniel Fuzato, é nome forte para ser o reserva de Léo Jardim. Ainda sem valor de mercado publicado, por isso o nível aparece baixo.",url:"https://vascaino.net/noticias-do-vasco/vasco-define-saida-de-goleiro-e-abre-espaco-para-jovens-da-base/"},
 525287:{nota:"Reforço para 2027: pré-contrato de dois anos, renovável até 2029, sem custo de transferência. Os números da temporada são pelo Grêmio.",url:"https://www.terra.com.br/esportes/futebol/vasco-acerta-com-carlos-vinicius-artilheiro-do-gremio-para-temporada-de-2027,448e40e489e5c1c2ab499fcc4954242e8cshfj6w.html"},
  891353:{preco:10,nota:"Emprestado pelo Nottingham Forest. Opção de compra de € 10 mi; o Vasco tenta pagar menos e parte em bônus.",url:"https://br.bolavip.com/mercado-da-bola/vasco-tem-lista-de-reforcos-para-2027-e-define-prioridades"},
  474589:{preco:8,nota:"Cedido pelo Galatasaray e cotado para sair. Sem preço publicado: usamos o valor de mercado.",url:"https://br.bolavip.com/mercado-da-bola/vasco-tem-lista-de-reforcos-para-2027-e-define-prioridades"},
@@ -62,7 +66,7 @@ const ALVOS=[
 [766258,"Kaio César","PD","Al-Hilal (no Corinthians)","2004-02-15",1.68,"esquerdo","06/2028",9,"Brasil","766258-1795734551.jpg",2,6,"Negociação paralisada: o Al-Hilal quer vender em definitivo e o Vasco não vê como fazer isso agora. Deixou de ser prioridade, mas não está encerrada. Preço é o de novembro: € 6 mi por 50% dos direitos.","Terra","21/12","https://www.terra.com.br/esportes/vasco/e-kaio-cesar-entenda-como-esta-a-negociacao-com-o-vasco,560ca01ba9c6b1185e9d749d2f1500cek4wf3q21.html"],
 [975191,"Henry Mosquera","PE","RB Bragantino","2001-11-15",1.75,"direito","12/2027",5,"Colômbia","975191-1771002343.jpg",5,4.5,"Compra acertada por € 4,5 mi, parcelados. Assina por quatro temporadas, até dezembro de 2030, depois dos exames médicos. Não achamos o anúncio oficial do clube até 22/12.","NetVasco","16/12","https://www.netvasco.com.br/n/398477/vasco-acertou-a-compra-de-mosquera-por-45-milhoes-de-euros-parcelados-ao-bragantino-e-jogador-assinara-por-4-anos"],
 [961046,"Matheus Gonçalves","PD","Al-Ahli","2005-08-18",1.77,"esquerdo","06/2027",8,"Brasil","961046-1724740816.jpg",2,10,"O Al-Ahli só aceita vender, por cerca de € 10 mi. O Vasco prefere empréstimo com compra obrigatória; conversa marcada para o começo de janeiro. PSV e Grêmio também querem.","Lance!","21/12","https://www.lance.com.br/vasco/vasco-prepara-nova-investida-por-matheus-goncalves-ex-flamengo.html"],
-[439914,"John Yeboah","PD","Venezia","2000-06-23",1.70,"esquerdo","06/2030",5,"Equador","439914-1781508134.jpg",2,8,"Quer sair do Venezia, segundo um jornalista, mas não há proposta nova confirmada. A tentativa de setembro girou em torno de € 8 mi e o clube italiano resistiu.","Vascaino.net","23/11","https://vascaino.net/noticias-do-vasco/vasco-recebe-sinal-de-atacante-e/"],
+[439914,"John Yeboah","SA","Venezia","2000-06-23",1.70,"esquerdo","06/2030",5,"Equador","439914-1781508134.jpg",2,8,"Quer sair do Venezia, segundo um jornalista, mas não há proposta nova confirmada. A tentativa de setembro girou em torno de € 8 mi e o clube italiano resistiu.","Vascaino.net","23/11","https://vascaino.net/noticias-do-vasco/vasco-recebe-sinal-de-atacante-e/"],
 [423604,"Francis Amuzu","PE","Grêmio","1999-08-23",1.69,"direito","12/2026",8,"Gana","423604-1704981793.jpg",3,0,"Não renova com o Grêmio e fica livre. O Vasco trabalha para contratá-lo.","ESPN","08/12",U.espn],
 [1257109,"Lucas Rodrigues","VOL","Goiás","2007-10-29",1.80,"direito","12/2029",3.5,"Brasil","1257109-1768991860.jpg",3,6,"Alvo principal no meio. O Goiás recusou cerca de € 3,5 mi e quer € 6 mi.","Papo na Colina","21/11",U.papo],
 [578872,"Jean Lucas","MC","Bahia","1998-06-22",1.81,"direito","12/2028",15,"Brasil","578872-1666691882.jpg",1,15,"Versões opostas: setoristas falam em oferta de € 8 mi por 70% a 80% dos direitos; o pai e empresário nega qualquer conversa. Preço é o valor de mercado.","ecbahia.com","26/11","https://www.ecbahia.com/mercado/volante-do-bahia-alvo-vasco"],
@@ -92,15 +96,15 @@ const ALVOS=[
 const FORMACOES={
 "4-2-3-1":{nota:"A base da carreira de Pedro Emanuel: dois volantes protegem e um meia cria atrás do centroavante.",s:[["GOL",50,4],["LD",87,27],["ZAG",64,20],["ZAG",36,20],["LE",13,27],["VOL",69,42],["VOL",31,42],["MEI",50,59],["PD",85,70],["PE",15,70],["CA",50,91]]},
 "4-3-3":{nota:"Também usada por Pedro Emanuel no Vasco. Três no meio e pontas abertos; exige fôlego dos meias.",s:[["GOL",50,4],["LD",87,27],["ZAG",64,20],["ZAG",36,20],["LE",13,27],["VOL",50,39],["MC",71,50],["MC",29,50],["PD",85,76],["PE",15,76],["CA",50,88]]},
-"4-4-2":{nota:"Duas linhas de quatro e dupla de ataque. Boa para usar dois centroavantes e defender compacto.",s:[["GOL",50,4],["LD",87,27],["ZAG",64,20],["ZAG",36,20],["LE",13,27],["MD",86,55],["VOL",62,46],["VOL",38,46],["ME",14,55],["CA",64,84],["CA",36,84]]},
+"4-4-2":{nota:"Duas linhas de quatro, um centroavante e um segundo atacante que se move em volta dele. Defende compacto.",s:[["GOL",50,4],["LD",87,27],["ZAG",64,20],["ZAG",36,20],["LE",13,27],["MD",86,55],["VOL",62,46],["VOL",38,46],["ME",14,55],["CA",62,88],["SA",38,79]]},
 "4-1-4-1":{nota:"Um volante sozinho na frente da zaga e cinco jogadores por trás do centroavante.",s:[["GOL",50,4],["LD",87,27],["ZAG",64,20],["ZAG",36,20],["LE",13,27],["VOL",50,37],["MD",88,64],["MC",65,60],["MC",35,60],["ME",13,64],["CA",50,88]]},
-"4-2-2-2":{nota:"O quadrado brasileiro: dois volantes, dois meias por dentro e largura só pelos laterais.",s:[["GOL",50,4],["LD",87,30],["ZAG",64,20],["ZAG",36,20],["LE",13,30],["VOL",63,40],["VOL",37,40],["MEI",80,63],["MEI",20,63],["CA",63,88],["CA",37,88]]},
+"4-2-2-2":{nota:"O quadrado brasileiro: dois volantes, dois meias por dentro e largura só pelos laterais.",s:[["GOL",50,4],["LD",87,30],["ZAG",64,20],["ZAG",36,20],["LE",13,30],["VOL",63,40],["VOL",37,40],["MEI",80,63],["MEI",20,63],["CA",62,90],["SA",37,81]]},
 "3-4-2-1":{nota:"Três zagueiros e alas altos. Pedro Emanuel já usou esse desenho no Al-Fayha.",s:[["GOL",50,4],["ZAG",74,20],["ZAG",50,25],["ZAG",26,20],["ALD",90,48],["VOL",63,45],["VOL",37,45],["ALE",10,48],["MEI",77,69],["MEI",23,69],["CA",50,88]]},
-"3-5-2":{nota:"Meio povoado e dupla de ataque. Toda a largura depende dos alas.",s:[["GOL",50,4],["ZAG",74,20],["ZAG",50,25],["ZAG",26,20],["ALD",91,52],["VOL",50,48],["MC",71,60],["MC",29,60],["ALE",9,52],["CA",62,88],["CA",38,88]]},
+"3-5-2":{nota:"Meio povoado e dupla de ataque. Toda a largura depende dos alas.",s:[["GOL",50,4],["ZAG",74,20],["ZAG",50,25],["ZAG",26,20],["ALD",91,52],["VOL",50,48],["MC",71,60],["MC",29,60],["ALE",9,52],["CA",62,89],["SA",38,80]]},
 "5-4-1":{nota:"Bloco baixo para segurar resultado, com saída pelos lados.",s:[["GOL",50,4],["ALD",92,33],["ZAG",71,20],["ZAG",50,25],["ZAG",29,20],["ALE",8,33],["MD",82,57],["VOL",61,50],["VOL",39,50],["ME",18,57],["CA",50,86]]}
 };
 // Vasco 3x0 Vitória, 02/12/2026 (bahia.ba). A distribuição no 4-2-3-1 é leitura nossa.
 const ULTIMO_JOGO=[288415,430339,742095,958598,891353,576026,135617,991134,663319,412366,598629];
 // função: [naturais, adaptáveis]
-const ENCAIXE={GOL:[["GOL"],[]],ZAG:[["ZAG"],["VOL"]],LD:[["LD"],["LE"]],LE:[["LE"],["LD"]],ALD:[["LD"],["PD","LE"]],ALE:[["LE"],["PE","LD"]],VOL:[["VOL"],["MC","ZAG"]],MC:[["MC","VOL"],["MEI"]],MEI:[["MEI"],["MC","PE","PD","CA"]],MD:[["PD"],["PE","MEI","LD"]],ME:[["PE"],["PD","MEI","LE"]],PD:[["PD"],["PE","CA","MEI"]],PE:[["PE"],["PD","CA","MEI"]],CA:[["CA"],["PE","PD"]]};
-const NOMEPOS={GOL:"Goleiro",ZAG:"Zagueiro",LD:"Lateral direito",LE:"Lateral esquerdo",ALD:"Ala direito",ALE:"Ala esquerdo",VOL:"Volante",MC:"Meia central",MEI:"Meia ofensivo",MD:"Meia direita",ME:"Meia esquerda",PD:"Ponta direita",PE:"Ponta esquerda",CA:"Centroavante"};
+const ENCAIXE={GOL:[["GOL"],[]],ZAG:[["ZAG"],["VOL"]],LD:[["LD"],["LE"]],LE:[["LE"],["LD"]],ALD:[["LD"],["PD","LE"]],ALE:[["LE"],["PE","LD"]],VOL:[["VOL"],["MC","ZAG"]],MC:[["MC","VOL"],["MEI"]],MEI:[["MEI"],["MC","PE","PD","SA","CA"]],MD:[["PD"],["PE","MEI","LD"]],ME:[["PE"],["PD","MEI","LE"]],PD:[["PD"],["PE","SA","CA","MEI"]],PE:[["PE"],["PD","SA","CA","MEI"]],SA:[["SA"],["CA","PE","PD","MEI"]],CA:[["CA"],["SA","PE","PD"]]};
+const NOMEPOS={GOL:"Goleiro",ZAG:"Zagueiro",LD:"Lateral direito",LE:"Lateral esquerdo",ALD:"Ala direito",ALE:"Ala esquerdo",VOL:"Volante",MC:"Meia central",MEI:"Meia ofensivo",MD:"Meia direita",ME:"Meia esquerda",PD:"Ponta direita",PE:"Ponta esquerda",SA:"Segundo atacante",CA:"Centroavante"};
